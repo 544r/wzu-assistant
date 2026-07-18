@@ -12,6 +12,10 @@ concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# 创建 Release / 上传附件需要写权限（默认 GITHUB_TOKEN 可能是 read-only）
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build APK
