@@ -1,0 +1,85 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace --no-daemon
+
+      - name: Build release APK (unsigned / debug-signed defaults)
+        run: ./gradlew assembleRelease --stacktrace --no-daemon
+
+      - name: Prepare artifacts
+        run: |
+          mkdir -p dist
+          DEBUG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/[^0-9]//g')
+          echo "version_name=${VERSION_NAME:-0.0.0}" >> "$GITHUB_ENV"
+          echo "version_code=${VERSION_CODE:-0}" >> "$GITHUB_ENV"
+          if [ -n "$DEBUG_APK" ]; then
+            cp "$DEBUG_APK" "dist/wzu-assistant-${VERSION_NAME:-dev}-debug.apk"
+            echo "debug_apk=dist/wzu-assistant-${VERSION_NAME:-dev}-debug.apk" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$RELEASE_APK" ]; then
+            cp "$RELEASE_APK" "dist/wzu-assistant-${VERSION_NAME:-dev}-release.apk"
+            echo "release_apk=dist/wzu-assistant-${VERSION_NAME:-dev}-release.apk" >> "$GITHUB_ENV"
+          fi
+          ls -lh dist
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wzu-assistant-apk
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true
+          body: |
+            温大教务助手自动构建产物。
+
+            - 版本：`${{ env.version_name }}`（versionCode `${{ env.version_code }}`）
+            - Debug / Release APK 均由 GitHub Actions 构建
+            - Release 包若未配置签名密钥，可能需要自行签名后再安装
+
+            安装方式：下载对应 APK → 允许未知来源 → 安装。
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

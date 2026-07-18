@@ -64,6 +64,13 @@
 
 ---
 
+## 下载
+
+- **CI 产物**：每次推送到 `main` 会通过 GitHub Actions 自动构建 APK，在仓库 [Actions](https://github.com/544r/wzu-assistant/actions) 页面打开最新成功的 workflow，下载 **Artifacts → `wzu-assistant-apk`**。
+- **Release**：给提交打 `v*` 标签（例如 `v1.0.0`）并推送后，会自动创建 [Release](https://github.com/544r/wzu-assistant/releases) 并附带 APK。
+
+也可在 Actions 页点击 **Run workflow** 手动触发构建。
+
 ## 构建
 
 ```bash
@@ -72,16 +79,30 @@ export JAVA_HOME="/path/to/jdk-17"
 export ANDROID_HOME="/path/to/Android/Sdk"
 
 ./gradlew assembleDebug
+# 或
+./gradlew assembleRelease
 ```
 
-Debug 包输出路径：
+本地输出路径：
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
+app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
 Android Studio：用 **Open** 打开本仓库根目录，等待 Gradle 同步后运行 `app` 模块即可。
 
+### 持续集成
+
+工作流文件：`.github/workflows/android.yml`
+
+| 触发 | 行为 |
+|------|------|
+| `push` / `pull_request` → `main` | 构建 Debug + Release APK，上传 Artifact |
+| `workflow_dispatch` | 手动构建 |
+| 标签 `v*` | 构建并发布到 GitHub Releases |
+
+运行环境：Ubuntu + Temurin JDK 17 + Gradle 8.7。
 ---
 
 ## 技术概览
