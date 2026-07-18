@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 教务 SSO 链路可能出现 http 重定向，允许 wzu.edu.cn 明文流量 -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">wzu.edu.cn</domain>
+        <domain includeSubdomains="true">jwxt.wzu.edu.cn</domain>
+        <domain includeSubdomains="true">source.wzu.edu.cn</domain>
+    </domain-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
